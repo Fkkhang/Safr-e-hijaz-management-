@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safr-e-Hijaz Management</title>
+<style>
+:root{--navy:#0b1f3a;--gold:#c9a24b;--bg:#f3f4f7;--line:#dde0e7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--navy)}
+header{background:var(--navy);color:#fff;border-bottom:3px solid var(--gold);padding:14px 16px;display:flex;gap:10px;align-items:center}
+header img{height:42px}
+header b{flex:1;font-family:Georgia,serif;font-size:18px}
+main{max-width:900px;margin:auto;padding:16px}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+input{width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:8px;font-size:16px}
+button,.wa{background:var(--navy);color:#fff;border:1px solid var(--gold);border-radius:8px;padding:11px 14px;font-size:15px;text-decoration:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stats .box{margin:0;border-top:3px solid var(--gold)}
+.stats strong{display:block;font-size:22px;margin-top:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+[hidden]{display:none!important}
+#msg{color:#a32020}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="SH logo" onerror="this.remove()">
+  <b>Safr-e-Hijaz Travels &amp; Tours</b>
+  <button id="out" hidden>Logout</button>
+</header>
+<main>
+  <p id="msg" role="alert"></p>
+
+  <form id="setup" class="box" hidden>
+    <h2>Database se connect karen</h2>
+    <input id="url" placeholder="Project URL (https://....supabase.co)" required>
+    <input id="key" placeholder="Publishable key (sb_publishable_...)" required>
+    <button>Save</button>
+  </form>
+
+  <form id="login" class="box" hidden>
+    <h2>Login</h2>
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="pass" type="password" placeholder="Password" required>
+    <button>Login</button>
+  </form>
+
+  <div id="app" hidden>
+    <div class="stats" id="stats"></div>
+    <form id="add" class="box">
+      <h3>Naya customer</h3>
+      <input id="name" placeholder="Poora naam" required>
+      <input id="phone" type="tel" placeholder="Phone (03XXXXXXXXX)" required>
+      <button>Customer save karen</button>
+    </form>
+    <div class="box">
+      <h3>Customers</h3>
+      <input id="search" placeholder="Naam ya phone se talash karen">
+      <div id="list"></div>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t || '';
+const show = id => ['setup','login','app'].forEach(x => $(x).hidden = x !== id);
+const money = n => 'Rs ' + Math.round(n).toLocaleString('en-PK');
+let db, customers = [];
+
+function start() {
+  const url = localStorage.getItem('sh_url'), key = localStorage.getItem('sh_key');
+  if (!url || !key) return show('setup');
+  db = supabase.createClient(url, key);
+  db.auth.getSession().then(({data}) => data.session ? load() : show('login'));
+}
+
+$('setup').onsubmit = e => {
+  e.preventDefault();
+  const url = $('url').value.trim(), key = $('key').value.trim();
+  if (!url.startsWith('https://') || !key || key.startsWith('sb_secret_'))
+    return say('Sahi URL aur publishable key dalen. Secret key istemal na karen.');
+  localStorage.setItem('sh_url', url);
+  localStorage.setItem('sh_key', key);
+  say(); start();
+};
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const {error} = await db.auth.signInWithPassword({email: $('email').value.trim(), password: $('pass').value});
+  if (error) return say('Login nahi hua: ' + error.message);
+  say(); load();
+};
+
+$('out').onclick = async () => { await db.auth.signOut(); location.reload(); };
+
+async function load() {
+  show('app'); $('out').hidden = false;
+  const [c, b, p, me] = await Promise.all([
+    db.from('customers').select('id,full_name,phone', {count:'exact'}).order('created_at', {ascending:false}),
+    db.from('bookings').select('id,status,departure_date,total_amount'),
+    db.from('payments').select('booking_id,amount,currency,payment_date'),
+    db.auth.getUser().then(({data}) => db.from('profiles').select('role').eq('id', data.user.id).single())
+  ]);
+  const err = c.error || b.error || p.error || me.error;
+  if (err) say('Data load nahi hua: ' + err.message);
+  customers = c.data || [];
+  const finance = ['owner','admin','accounts'].includes(me.data?.role);
+  const today = new Date().toLocaleDateString('en-CA');
+  const live = (b.data || []).filter(x => !/cancel/i.test(x.status || ''));
+  const pays = (p.data || []).filter(x => !x.currency || x.currency === 'PKR');
+  const ids = new Set(live.map(x => x.id));
+  const sum = (a, k) => a.reduce((s, x) => s + Number(x[k] || 0), 0);
+  const stats = [
+    ['Total customers', c.count ?? '—'],
+    ['Total bookings', b.data?.length ?? '—'],
+    ['Aane wali departures', live.filter(x => x.departure_date >= today).length]
+  ];
+  if (finance && !p.error) stats.push(
+    ['Total payments', money(sum(pays, 'amount'))],
+    ['Is mahine ki wasooli', money(sum(pays.filter(x => x.payment_date?.startsWith(today.slice(0,7))), 'amount'))],
+    ['Baqaya raqam', money(sum(live, 'total_amount') - sum(pays.filter(x => ids.has(x.booking_id)), 'amount'))]
+  );
+  $('stats').replaceChildren(...stats.map(([label, value]) => {
+    const d = document.createElement('div'), s = document.createElement('strong');
+    d.className = 'box'; d.textContent = label; s.textContent = value; d.append(s);
+    return d;
+  }));
+  $('add').hidden = !['owner','admin','operations'].includes(me.data?.role);
+  list();
+}
+
+function list() {
+  const q = $('search').value.toLowerCase();
+  const found = customers.filter(x => (x.full_name + ' ' + x.phone).toLowerCase().includes(q));
+  $('list').replaceChildren(...found.map(x => {
+    const row = document.createElement('div'), name = document.createElement('span'), a = document.createElement('a');
+    row.className = 'row';
+    name.textContent = x.full_name + ', ' + (x.phone || '');
+    let n = (x.phone || '').replace(/\D/g, '');
+    if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = '92' + n.slice(1);
+    a.className = 'wa'; a.textContent = 'WhatsApp'; a.target = '_blank'; a.href = 'https://wa.me/' + n;
+    row.append(name); if (n) row.append(a);
+    return row;
+  }));
+  if (!found.length) $('list').textContent = 'Koi customer nahi mila.';
+}
+$('search').oninput = list;
+
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const {error} = await db.from('customers').insert({full_name: $('name').value.trim(), phone: $('phone').value.trim()});
+  if (error) return say('Save nahi hua: ' + error.message);
+  say(); e.target.reset(); load();
+};
+
+start();
+</script>
+</body>
+</html>
