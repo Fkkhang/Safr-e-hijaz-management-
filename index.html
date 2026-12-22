@@ -13,7 +13,7 @@ header img{height:42px}
 header b{flex:1;font-family:Georgia,serif;font-size:18px}
 main{max-width:900px;margin:auto;padding:16px}
 .box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
-input{width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:8px;font-size:16px}
+select,input{background:#fff;color:var(--navy);width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:8px;font-size:16px}
 button,.wa{background:var(--navy);color:#fff;border:1px solid var(--gold);border-radius:8px;padding:11px 14px;font-size:15px;text-decoration:none}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .stats .box{margin:0;border-top:3px solid var(--gold)}
@@ -59,6 +59,31 @@ button,.wa{background:var(--navy);color:#fff;border:1px solid var(--gold);border
       <input id="search" placeholder="Naam ya phone se talash karen">
       <div id="list"></div>
     </div>
+    <form id="book" class="box">
+      <h3>Nayi booking</h3>
+      <select id="bc" required></select>
+      <input id="bs" value="Umrah" placeholder="Package / service" required>
+      <label>Departure date<input id="bd" type="date" required></label>
+      <input id="bt" type="number" min="0" placeholder="Total raqam (PKR)" required>
+      <button>Booking save karen</button>
+    </form>
+    <form id="pay" class="box">
+      <h3>Payment darj karen</h3>
+      <select id="pb" required></select>
+      <input id="pa" type="number" min="1" placeholder="Raqam (PKR)" required>
+      <select id="pm"><option>Cash</option><option>Bank transfer</option><option>Cheque</option><option>Online</option></select>
+      <button>Payment save karen</button>
+    </form>
+    <form id="fly" class="box">
+      <h3>Flight add karen</h3>
+      <select id="fb" required></select>
+      <input id="fa" placeholder="Airline" required>
+      <input id="fn" placeholder="Flight number" required>
+      <input id="fr" value="KHI - JED" placeholder="Route" required>
+      <label>Rawangi ka waqt<input id="ft" type="datetime-local" required></label>
+      <button>Flight save karen</button>
+    </form>
+    <div class="box"><h3>Bookings ki tafseel</h3><div id="books"></div></div>
   </div>
 </main>
 
@@ -100,8 +125,8 @@ async function load() {
   show('app'); $('out').hidden = false;
   const [c, b, p, me] = await Promise.all([
     db.from('customers').select('id,full_name,phone', {count:'exact'}).order('created_at', {ascending:false}),
-    db.from('bookings').select('id,status,departure_date,total_amount'),
-    db.from('payments').select('booking_id,amount,currency,payment_date'),
+    db.from('bookings').select('*').order('created_at', {ascending:false}),
+    db.from('payments').select('*'),
     db.auth.getUser().then(({data}) => db.from('profiles').select('role').eq('id', data.user.id).single())
   ]);
   const err = c.error || b.error || p.error || me.error;
@@ -130,6 +155,7 @@ async function load() {
   }));
   $('add').hidden = !['owner','admin','operations'].includes(me.data?.role);
   list();
+  more(me.data?.role, b.data || [], pays, finance && !p.error);
 }
 
 function list() {
@@ -155,6 +181,62 @@ $('add').onsubmit = async e => {
   if (error) return say('Save nahi hua: ' + error.message);
   say(); e.target.reset(); load();
 };
+
+const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+const options = (id, items) => $(id).replaceChildren(new Option('Select karen', ''), ...items.map(([v, t]) => new Option(t, v)));
+
+async function more(role, bookings, pays, finance) {
+  const ops = ['owner','admin','operations'].includes(role);
+  $('book').hidden = $('fly').hidden = !ops;
+  $('pay').hidden = !finance;
+  const f = await db.from('flights').select('*').order('departs_at');
+  if (f.error) { $('fly').hidden = true; say('Flights load nahi huin: ' + f.error.message); }
+  const who = id => customers.find(c => c.id === id) || {};
+  const label = b => [who(b.customer_id).full_name, b.reference_no].join(', ');
+  options('bc', customers.map(c => [c.id, c.full_name + ', ' + c.phone]));
+  options('pb', bookings.map(b => [b.id, label(b)]));
+  options('fb', bookings.map(b => [b.id, label(b)]));
+  $('books').replaceChildren(...bookings.map(b => {
+    const c = who(b.customer_id), box = el('div', '');
+    box.className = 'row'; box.style.display = 'block';
+    let text = `${label(b)}, ${b.service_type}, departure ${b.departure_date || '-'}`;
+    const paid = pays.filter(p => p.booking_id === b.id).reduce((s, p) => s + Number(p.amount), 0);
+    const due = Number(b.total_amount || 0) - paid;
+    if (finance) text += `. Total ${money(b.total_amount || 0)}, jama ${money(paid)}, baqaya ${money(due)}`;
+    box.append(el('p', text));
+    (f.data || []).filter(x => x.booking_id === b.id).forEach(x =>
+      box.append(el('p', `Flight: ${x.airline} ${x.flight_no}, ${x.route}, ${new Date(x.departs_at).toLocaleString('en-GB')}`)));
+    let n = (c.phone || '').replace(/\D/g, '');
+    if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = '92' + n.slice(1);
+    const wa = (title, msg) => {
+      const a = el('a', title);
+      a.className = 'wa'; a.target = '_blank'; a.style.marginRight = '6px';
+      a.href = `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
+      box.append(a);
+    };
+    if (n) wa('Booking message', `Assalam o Alaikum ${c.full_name}, aap ki booking ${b.reference_no} (${b.service_type}) darj ho gayi hai. Safr-e-Hijaz`);
+    if (n && finance && due > 0) wa('Payment reminder', `Assalam o Alaikum ${c.full_name}, booking ${b.reference_no} ka baqaya ${money(due)} hai. Safr-e-Hijaz`);
+    return box;
+  }));
+  if (!bookings.length) $('books').textContent = 'Abhi koi booking nahi.';
+}
+
+function saveForm(id, table, row) {
+  $(id).onsubmit = async e => {
+    e.preventDefault();
+    const button = e.target.querySelector('button');
+    button.disabled = true;
+    const {error} = await db.from(table).insert(row());
+    button.disabled = false;
+    if (error) return alert('Save nahi hua: ' + error.message);
+    e.target.reset(); say(); await load(); alert('Save ho gaya');
+  };
+}
+const today = () => new Date().toLocaleDateString('en-CA');
+saveForm('book', 'bookings', () => ({customer_id: $('bc').value, service_type: $('bs').value.trim(),
+  reference_no: 'SH-' + Date.now().toString().slice(-8), departure_date: $('bd').value, status: 'confirmed', total_amount: Number($('bt').value)}));
+saveForm('pay', 'payments', () => ({booking_id: $('pb').value, amount: Number($('pa').value), currency: 'PKR', payment_date: today(), payment_method: $('pm').value}));
+saveForm('fly', 'flights', () => ({booking_id: $('fb').value, airline: $('fa').value.trim(), flight_no: $('fn').value.trim(), route: $('fr').value.trim(), departs_at: $('ft').value}));
 
 start();
 </script>
