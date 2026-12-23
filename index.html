@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safr-e-Hijaz Management</title>
+<style>
+:root{--navy:#0b1f3a;--gold:#c9a24b;--bg:#f3f4f7;--line:#dde0e7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--navy)}
+header{background:var(--navy);color:#fff;border-bottom:3px solid var(--gold);padding:14px 16px;display:flex;gap:10px;align-items:center}
+header img{height:42px}
+header b{flex:1;font-family:Georgia,serif;font-size:18px}
+main{max-width:900px;margin:auto;padding:16px}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+select,input{background:#fff;color:var(--navy);width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:8px;font-size:16px}
+button,.wa{background:var(--navy);color:#fff;border:1px solid var(--gold);border-radius:8px;padding:11px 14px;font-size:15px;text-decoration:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stats .box{margin:0;border-top:3px solid var(--gold)}
+.stats strong{display:block;font-size:22px;margin-top:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+input[type=date],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:46px}
+[hidden]{display:none!important}
+#msg{color:#a32020}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="SH logo" onerror="this.remove()">
+  <b>Safr-e-Hijaz Travels &amp; Tours</b>
+  <button id="out" hidden>Logout</button>
+</header>
+<main>
+  <p id="msg" role="alert"></p>
+
+  <form id="setup" class="box" hidden>
+    <h2>Database se connect karen</h2>
+    <input id="url" placeholder="Project URL (https://....supabase.co)" required>
+    <input id="key" placeholder="Publishable key (sb_publishable_...)" required>
+    <button>Save</button>
+  </form>
+
+  <form id="login" class="box" hidden>
+    <h2>Login</h2>
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="pass" type="password" placeholder="Password" required>
+    <button>Login</button>
+  </form>
+
+  <div id="app" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="box"><h3>Excel report</h3><button id="xt">Aaj ka data</button> <button id="xa">Sara data</button></div>
+    <form id="add" class="box">
+      <h3>Naya customer</h3>
+      <input id="name" placeholder="Poora naam" required>
+      <input id="phone" type="tel" placeholder="Phone (03XXXXXXXXX)" required>
+      <button>Customer save karen</button>
+    </form>
+    <div class="box">
+      <h3>Customers</h3>
+      <input id="search" placeholder="Naam ya phone se talash karen">
+      <div id="list"></div>
+    </div>
+    <form id="book" class="box">
+      <h3>Nayi booking</h3>
+      <input id="bq" placeholder="Customer ka naam ya phone likhen">
+      <select id="bc" required></select>
+      <input id="bs" value="Umrah" placeholder="Package / service" required>
+      <label>Departure date<input id="bd" type="date" required></label>
+      <input id="bt" type="number" min="0" placeholder="Total raqam (PKR)" required>
+      <button>Booking save karen</button>
+    </form>
+    <form id="pay" class="box">
+      <h3>Payment darj karen</h3>
+      <select id="pb" required></select>
+      <input id="pa" type="number" min="1" placeholder="Raqam (PKR)" required>
+      <select id="pm"><option>Cash</option><option>Bank transfer</option><option>Cheque</option><option>Online</option></select>
+      <button>Payment save karen</button>
+    </form>
+    <form id="fly" class="box">
+      <h3>Flight add karen</h3>
+      <select id="fb" required></select>
+      <input id="fa" placeholder="Airline" required>
+      <input id="fn" placeholder="Flight number" required>
+      <input id="fr" value="KHI - JED" placeholder="Route" required>
+      <label>Rawangi ka waqt<input id="ft" type="datetime-local" required></label>
+      <button>Flight save karen</button>
+    </form>
+    <form id="visa" class="box">
+      <h3>Visa: naya pilgrim</h3>
+      <select id="vc" required></select>
+      <input id="vn" placeholder="Pilgrim ka naam" required>
+      <input id="vm" value="Meezab" placeholder="Visa company">
+      <select id="vs"></select>
+      <button>Pilgrim save karen</button>
+    </form>
+    <div class="box" id="vbox"><h3>Visa status</h3>
+      <input id="vq" placeholder="Pilgrim ya company se talash karen">
+      <select id="vf"></select>
+      <div id="visas"></div></div>
+    <div class="box"><h3>Bookings ki tafseel</h3><div id="books"></div></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t || '';
+const show = id => ['setup','login','app'].forEach(x => $(x).hidden = x !== id);
+const money = n => 'Rs ' + Math.round(n).toLocaleString('en-PK');
+let db, customers = [];
+
+function start() {
+  const url = localStorage.getItem('sh_url'), key = localStorage.getItem('sh_key');
+  if (!url || !key) return show('setup');
+  db = supabase.createClient(url, key);
+  db.auth.getSession().then(({data}) => data.session ? load() : show('login'));
+}
+
+$('setup').onsubmit = e => {
+  e.preventDefault();
+  const url = $('url').value.trim(), key = $('key').value.trim();
+  if (!url.startsWith('https://') || !key || key.startsWith('sb_secret_'))
+    return say('Sahi URL aur publishable key dalen. Secret key istemal na karen.');
+  localStorage.setItem('sh_url', url);
+  localStorage.setItem('sh_key', key);
+  say(); start();
+};
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const {error} = await db.auth.signInWithPassword({email: $('email').value.trim(), password: $('pass').value});
+  if (error) return say('Login nahi hua: ' + error.message);
+  say(); load();
+};
+
+$('out').onclick = async () => { await db.auth.signOut(); location.reload(); };
+
+async function load() {
+  show('app'); $('out').hidden = false;
+  const [c, b, p, me] = await Promise.all([
+    db.from('customers').select('id,full_name,phone', {count:'exact'}).order('created_at', {ascending:false}),
+    db.from('bookings').select('*').order('created_at', {ascending:false}),
+    db.from('payments').select('*'),
+    db.auth.getUser().then(({data}) => db.from('profiles').select('role').eq('id', data.user.id).single())
+  ]);
+  const err = c.error || b.error || p.error || me.error;
+  if (err) say('Data load nahi hua: ' + err.message);
+  customers = c.data || [];
+  const finance = ['owner','admin','accounts'].includes(me.data?.role);
+  const today = new Date().toLocaleDateString('en-CA');
+  const live = (b.data || []).filter(x => !/cancel/i.test(x.status || ''));
+  const pays = (p.data || []).filter(x => !x.currency || x.currency === 'PKR');
+  const ids = new Set(live.map(x => x.id));
+  const sum = (a, k) => a.reduce((s, x) => s + Number(x[k] || 0), 0);
+  const stats = [
+    ['Total customers', c.count ?? '—'],
+    ['Total bookings', b.data?.length ?? '—'],
+    ['Aane wali departures', live.filter(x => x.departure_date >= today).length]
+  ];
+  if (finance && !p.error) stats.push(
+    ['Total payments', money(sum(pays, 'amount'))],
+    ['Is mahine ki wasooli', money(sum(pays.filter(x => x.payment_date?.startsWith(today.slice(0,7))), 'amount'))],
+    ['Baqaya raqam', money(sum(live, 'total_amount') - sum(pays.filter(x => ids.has(x.booking_id)), 'amount'))]
+  );
+  $('stats').replaceChildren(...stats.map(([label, value]) => {
+    const d = document.createElement('div'), s = document.createElement('strong');
+    d.className = 'box'; d.textContent = label; s.textContent = value; d.append(s);
+    return d;
+  }));
+  $('add').hidden = !['owner','admin','operations'].includes(me.data?.role);
+  myRole = me.data?.role;
+  list();
+  visa(me.data?.role);
+  more(me.data?.role, b.data || [], pays, finance && !p.error);
+}
+
+function list() {
+  const q = $('search').value.toLowerCase();
+  const found = customers.filter(x => (x.full_name + ' ' + x.phone).toLowerCase().includes(q));
+  $('list').replaceChildren(...found.map(x => {
+    const row = document.createElement('div'), name = document.createElement('span'), a = document.createElement('a');
+    row.className = 'row';
+    name.textContent = x.full_name + ', ' + (x.phone || '');
+    let n = (x.phone || '').replace(/\D/g, '');
+    if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = '92' + n.slice(1);
+    a.className = 'wa'; a.textContent = 'WhatsApp'; a.target = '_blank'; a.href = 'https://wa.me/' + n;
+    row.append(name); if (n) row.append(a); if (canOps()) row.append(btn('Edit', () => editCustomer(x)));
+    return row;
+  }));
+  if (!found.length) $('list').textContent = 'Koi customer nahi mila.';
+}
+$('search').oninput = list;
+
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const {error} = await db.from('customers').insert({full_name: $('name').value.trim(), phone: $('phone').value.trim()});
+  if (error) return say('Save nahi hua: ' + error.message);
+  say(); e.target.reset(); load();
+};
+
+const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+const options = (id, items) => $(id).replaceChildren(new Option('Select karen', ''), ...items.map(([v, t]) => new Option(t, v)));
+
+async function more(role, bookings, pays, finance) {
+  const ops = ['owner','admin','operations'].includes(role);
+  $('book').hidden = $('fly').hidden = !ops;
+  $('pay').hidden = !finance;
+  const f = await db.from('flights').select('*').order('departs_at');
+  if (f.error) { $('fly').hidden = true; say('Flights load nahi huin: ' + f.error.message); }
+  const who = id => customers.find(c => c.id === id) || {};
+  const label = b => [who(b.customer_id).full_name, b.reference_no].join(', ');
+  options('bc', customers.map(c => [c.id, c.full_name + ', ' + c.phone]));
+  options('pb', bookings.filter(b => !isCancelled(b)).map(b => [b.id, label(b)]));
+  options('fb', bookings.filter(b => !isCancelled(b)).map(b => [b.id, label(b)]));
+  $('books').replaceChildren(...bookings.map(b => {
+    const c = who(b.customer_id), box = el('div', '');
+    box.className = 'row'; box.style.display = 'block';
+    let text = `${label(b)}, ${b.service_type}, departure ${b.departure_date || '-'}`;
+    const paid = pays.filter(p => p.booking_id === b.id).reduce((s, p) => s + Number(p.amount), 0);
+    const due = Number(b.total_amount || 0) - paid;
+    if (isCancelled(b)) text += '. CANCELLED';
+    else if (finance) text += `. Total ${money(b.total_amount || 0)}, jama ${money(paid)}, baqaya ${money(due)}`;
+    box.append(el('p', text));
+    (f.data || []).filter(x => x.booking_id === b.id).forEach(x =>
+      box.append(el('p', `Flight: ${x.airline} ${x.flight_no}, ${x.route}, ${new Date(x.departs_at).toLocaleString('en-GB')}`)));
+    let n = (c.phone || '').replace(/\D/g, '');
+    if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = '92' + n.slice(1);
+    const wa = (title, msg) => {
+      const a = el('a', title);
+      a.className = 'wa'; a.target = '_blank'; a.style.marginRight = '6px';
+      a.href = `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
+      box.append(a);
+    };
+    if (n && !isCancelled(b)) wa('Booking message', `Assalam o Alaikum ${c.full_name}, aap ki booking ${b.reference_no} (${b.service_type}) darj ho gayi hai. Safr-e-Hijaz`);
+    if (n && finance && due > 0 && !isCancelled(b)) wa('Payment reminder', `Assalam o Alaikum ${c.full_name}, booking ${b.reference_no} ka baqaya ${money(due)} hai. Safr-e-Hijaz`);
+    if (ops) box.append(btn('Booking edit', () => editBooking(b)),
+      btn(isCancelled(b) ? 'Booking bahal karen' : 'Booking cancel', () => toggleCancel(b)));
+    if (finance) pays.filter(p => p.booking_id === b.id).forEach(p => {
+      const line = el('p', `Payment ${money(p.amount)}, ${p.payment_date || ''}${p.notes ? ' (' + p.notes + ')' : ''} `);
+      line.append(btn('Payment edit', () => editPayment(p)));
+      box.append(line);
+    });
+    return box;
+  }));
+  if (!bookings.length) $('books').textContent = 'Abhi koi booking nahi.';
+}
+
+function saveForm(id, table, row) {
+  $(id).onsubmit = async e => {
+    e.preventDefault();
+    const button = e.target.querySelector('button');
+    button.disabled = true;
+    const {error} = await db.from(table).insert(row());
+    button.disabled = false;
+    if (error) return alert('Save nahi hua: ' + error.message);
+    e.target.reset(); say(); await load(); alert('Save ho gaya');
+  };
+}
+const today = () => new Date().toLocaleDateString('en-CA');
+saveForm('book', 'bookings', () => ({customer_id: $('bc').value, service_type: $('bs').value.trim(),
+  reference_no: 'SH-' + Date.now().toString().slice(-8), departure_date: $('bd').value, status: 'confirmed', total_amount: Number($('bt').value)}));
+saveForm('pay', 'payments', () => ({booking_id: $('pb').value, amount: Number($('pa').value), currency: 'PKR', payment_date: today(), payment_method: $('pm').value}));
+saveForm('fly', 'flights', () => ({booking_id: $('fb').value, airline: $('fa').value.trim(), flight_no: $('fn').value.trim(), route: $('fr').value.trim(), departs_at: $('ft').value}));
+
+$('bq').oninput = () => {
+  const q = $('bq').value.toLowerCase().trim();
+  const found = customers.filter(c => (c.full_name + ' ' + c.phone).toLowerCase().includes(q));
+  options('bc', found.map(c => [c.id, c.full_name + ', ' + c.phone]));
+  if (q && found.length === 1) $('bc').value = found[0].id;
+};
+
+async function download(onlyToday) {
+  const res = await Promise.all(['customers','bookings','payments'].map(t => db.from(t).select('*').order('created_at')));
+  const bad = res.find(r => r.error);
+  if (bad) return alert('Report nahi bani: ' + bad.error.message);
+  const [c, b, p] = res.map(r => r.data);
+  const day = d => d ? new Date(d).toLocaleDateString('en-CA') : '';
+  const who = id => c.find(x => x.id === id) || {};
+  let rows = [
+    ...c.map(x => [day(x.created_at), 'Customer', x.full_name, x.phone, '', '']),
+    ...b.map(x => [day(x.created_at), /cancel/i.test(x.status || '') ? 'Booking (cancelled)' : 'Booking', who(x.customer_id).full_name, who(x.customer_id).phone, x.reference_no, x.total_amount]),
+    ...p.map(x => {
+      const bk = b.find(y => y.id === x.booking_id) || {};
+      return [x.payment_date || day(x.created_at), 'Payment', who(bk.customer_id).full_name, who(bk.customer_id).phone, bk.reference_no, x.amount];
+    })
+  ];
+  if (onlyToday) rows = rows.filter(r => r[0] === today());
+  if (!rows.length) return alert('Is report ke liye koi data nahi.');
+  const cell = (v, i) => {
+    let t = String(v ?? '');
+    if (i === 3 && /^\d+$/.test(t)) return `"=""${t}"""`;
+    if (/^[=+\-@]/.test(t)) t = "'" + t;
+    return `"${t.replace(/"/g, '""')}"`;
+  };
+  const head = ['Tareekh','Qisam','Naam','Phone','Booking number','Raqam (PKR)'];
+  const csv = '\uFEFF' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+  a.download = `safr-e-hijaz-${onlyToday ? 'aaj' : 'sara'}-${today()}.csv`;
+  document.body.append(a); a.click(); a.remove();
+}
+$('xt').onclick = () => download(true);
+$('xa').onclick = () => download(false);
+
+const stages = ['Documents pending','Masar mein entry ho gayi','Company ko bhej diya','Visa aa gaya','Masla / reject'];
+$('vs').replaceChildren(...stages.map(x => new Option(x)));
+$('vf').replaceChildren(new Option('Sab status', ''), ...stages.map(x => new Option(x)));
+let visaRows = [], canVisa = false;
+
+async function visa(role) {
+  canVisa = ['owner','admin','operations','visa'].includes(role);
+  const r = await db.from('visas').select('*').order('created_at', {ascending:false});
+  $('visa').hidden = !canVisa || !!r.error;
+  $('vbox').hidden = !!r.error;
+  if (r.error) return say('Visa data load nahi hua: ' + r.error.message);
+  visaRows = r.data;
+  options('vc', customers.map(c => [c.id, 'Family / customer: ' + c.full_name]));
+  const card = el('div', 'Pending visa');
+  card.className = 'box';
+  card.append(el('strong', visaRows.filter(v => v.status !== 'Visa aa gaya').length));
+  $('stats').append(card);
+  visaList();
+}
+
+function visaList() {
+  const q = $('vq').value.toLowerCase(), f = $('vf').value;
+  const found = visaRows.filter(v => (v.pilgrim_name + ' ' + v.company).toLowerCase().includes(q) && (!f || v.status === f));
+  $('visas').replaceChildren(...found.map(v => {
+    const box = el('div', ''), c = customers.find(x => x.id === v.customer_id) || {};
+    box.className = 'row'; box.style.display = 'block';
+    box.append(el('p', `${v.pilgrim_name}, ${v.company || '-'}, ${v.status}${v.note ? ' (' + v.note + ')' : ''}`));
+    if (canVisa) {
+      const pick = el('select', '');
+      pick.replaceChildren(...stages.map(x => new Option(x)));
+      pick.value = v.status;
+      pick.onchange = async () => {
+        const note = pick.value === 'Masla / reject' ? prompt('Masla ya wajah likhen') || '' : '';
+        const {error} = await db.from('visas').update({status: pick.value, note}).eq('id', v.id);
+        if (error) return alert('Save nahi hua: ' + error.message);
+        say(); load();
+      };
+      box.append(pick);
+    }
+    let n = (c.phone || '').replace(/\D/g, '');
+    if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = '92' + n.slice(1);
+    if (n) {
+      const a = el('a', 'Status WhatsApp karen');
+      a.className = 'wa'; a.target = '_blank';
+      a.href = `https://wa.me/${n}?text=${encodeURIComponent(`Assalam o Alaikum, ${v.pilgrim_name} ke visa ka status: ${v.status}. Safr-e-Hijaz`)}`;
+      box.append(a);
+    }
+    return box;
+  }));
+  if (!found.length) $('visas').textContent = 'Koi pilgrim nahi mila.';
+}
+$('vq').oninput = $('vf').onchange = visaList;
+saveForm('visa', 'visas', () => ({customer_id: $('vc').value, pilgrim_name: $('vn').value.trim(), company: $('vm').value.trim(), status: $('vs').value}));
+
+let myRole;
+const canOps = () => ['owner','admin','operations'].includes(myRole);
+const isCancelled = b => /cancel/i.test(b.status || '');
+function btn(title, action) {
+  const b = el('button', title);
+  b.type = 'button'; b.style.margin = '4px 6px 0 0'; b.onclick = action;
+  return b;
+}
+async function change(table, id, values) {
+  const {data, error} = await db.from(table).update(values).eq('id', id).select('id');
+  if (error || !data.length) return alert('Tabdeeli save nahi hui: ' + (error ? error.message : 'ijazat nahi hai'));
+  await load(); alert('Tabdeeli save ho gayi');
+}
+function editCustomer(c) {
+  const full_name = prompt('Naam theek karen', c.full_name)?.trim();
+  if (!full_name) return;
+  const phone = prompt('Phone theek karen', c.phone || '')?.trim();
+  if (phone === undefined) return;
+  change('customers', c.id, {full_name, phone});
+}
+function editBooking(b) {
+  const service_type = prompt('Package / service', b.service_type || '')?.trim();
+  if (!service_type) return;
+  const departure_date = prompt('Departure date (saal-mahina-din, jaise 2027-01-15)', b.departure_date || '')?.trim();
+  if (!departure_date) return;
+  const total = prompt('Total raqam (PKR)', b.total_amount ?? '')?.replace(/,/g, '').trim();
+  if (!total) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(departure_date) || !(Number(total) >= 0)) return alert('Date ya raqam ghalat hai.');
+  change('bookings', b.id, {service_type, departure_date, total_amount: Number(total)});
+}
+function toggleCancel(b) {
+  const back = isCancelled(b);
+  if (!confirm(back ? 'Booking bahal karen?' : 'Kya aap waqai ye booking cancel karna chahte hain?')) return;
+  change('bookings', b.id, {status: back ? 'confirmed' : 'cancelled'});
+}
+function editPayment(p) {
+  const amount = prompt('Sahi raqam likhen (ghalat entry khatam karne ke liye 0)', p.amount)?.replace(/,/g, '').trim();
+  if (!amount) return;
+  if (!(Number(amount) >= 0)) return alert('Raqam ghalat hai.');
+  const reason = prompt('Tabdeeli ki wajah')?.trim();
+  if (!reason) return;
+  change('payments', p.id, {amount: Number(amount), notes: `Pehle ${p.amount}: ${reason}` + (p.notes ? '; ' + p.notes : '')});
+}
+
+start();
+</script>
+</body>
+</html>
