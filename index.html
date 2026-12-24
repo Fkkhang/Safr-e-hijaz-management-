@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safr-e-Hijaz Management</title>
+<style>
+:root{--navy:#0b1f3a;--gold:#c9a24b;--bg:#f3f4f7;--line:#dde0e7}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--navy)}
+header{background:var(--navy);color:#fff;border-bottom:3px solid var(--gold);padding:14px 16px;display:flex;gap:10px;align-items:center}
+header img{height:42px}
+header b{flex:1;font-family:Georgia,serif;font-size:18px}
+main{max-width:900px;margin:auto;padding:16px}
+.box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+select,input{background:#fff;color:var(--navy);width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:8px;font-size:16px}
+button,.wa{background:var(--navy);color:#fff;border:1px solid var(--gold);border-radius:8px;padding:11px 14px;font-size:15px;text-decoration:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stats .box{margin:0;border-top:3px solid var(--gold)}
+.stats strong{display:block;font-size:22px;margin-top:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+input[type=date],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:46px}
+[hidden]{display:none!important}
+#msg{color:#a32020}
+.off{display:none!important}
+.hr{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:4px;border-top:2px solid var(--line);padding:8px 0}
+label{display:block;font-size:14px;margin-top:6px}
+body{background:linear-gradient(160deg,#eef4ff,#fff7e6) fixed}
+header{background:linear-gradient(120deg,#0b1f3a,#1d4e89)}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+#tabs button{background:var(--c);border:0;border-radius:14px;padding:13px 4px;font-weight:700;font-size:14px;opacity:.75}
+#tabs button.on{opacity:1;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--c)}
+.box{border:0;border-radius:18px;box-shadow:0 4px 16px #0b1f3a18;border-top:6px solid var(--c,#c9a24b)}
+.box h3{margin-top:0;color:var(--c,#0b1f3a)}
+form.box button{width:100%;background:var(--c);border:0;font-weight:700}
+.stats .box{border:0;color:#fff;background:linear-gradient(135deg,#1d4e89,#0b1f3a)}
+.stats .box:nth-child(2){background:linear-gradient(135deg,#7b4bc4,#4a237f)}
+.stats .box:nth-child(3){background:linear-gradient(135deg,#159a6c,#0b5c40)}
+.stats .box:nth-child(4){background:linear-gradient(135deg,#d9534f,#96231f)}
+.stats .box:nth-child(5){background:linear-gradient(135deg,#d98a1f,#995507)}
+input,select{border-radius:12px}
+.wa{background:#157a43;border:0;display:inline-block}
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.png" alt="SH logo" onerror="this.remove()">
+  <b>Safr-e-Hijaz Travels &amp; Tours</b>
+  <button id="out" hidden>Logout</button>
+</header>
+<main>
+  <p id="msg" role="alert"></p>
+
+  <form id="setup" class="box" hidden>
+    <h2>Database se connect karen</h2>
+    <input id="url" placeholder="Project URL (https://....supabase.co)" required>
+    <input id="key" placeholder="Publishable key (sb_publishable_...)" required>
+    <button>Save</button>
+  </form>
+
+  <form id="login" class="box" hidden>
+    <h2>Login</h2>
+    <input id="email" type="email" placeholder="Email" required>
+    <input id="pass" type="password" placeholder="Password" required>
+    <button>Login</button>
+  </form>
+
+  <div id="app" hidden>
+    <nav id="tabs"></nav>
+    <div class="box" id="tg"><h3>Package chunen</h3><div id="tags"></div><p id="info"></p></div>
+    <div class="box" id="rt"><h3>Package calculator (date wise)</h3>
+      <label>Adults (pax)<input id="px" type="number" min="1" value="1"></label>
+      <div id="stays"></div><button type="button" id="addstay">+ Hotel / stay add karen</button>
+      <label>ROE (1 SAR = PKR)<input id="fx" type="number" min="0" step="0.01"></label>
+      <label>Visa SAR (fi adult)<input id="vz" type="number" min="0" value="0"></label>
+      <label>Ziyarat SAR (fi adult)<input id="zr" type="number" min="0" value="0"></label>
+      <label>Infants<input id="inf" type="number" min="0" value="0"></label>
+      <label>Infant visa SAR (fi infant)<input id="iv" type="number" min="0" value="0"></label>
+      <label>Extra fee SAR (fi adult)<input id="ex" type="number" min="0" value="0"></label>
+      <label>Ticket PKR (fi adult)<input id="tk" type="number" min="0" value="0"></label>
+      <label>Commission PKR (fi adult)<input id="cm" type="number" min="0" value="0"></label>
+      <div id="calc"></div></div>
+    <form class="box" id="pkf"><h3>Naya Umrah package</h3></form>
+    <div class="box" id="pkl"><h3>Packages</h3><button type="button" id="pkold">Expired dikhayen / chhupayen</button><div id="pkr"></div></div>
+    <div class="box" id="rc"><h3>Raseed (client PDF)</h3>
+      <input id="rq" placeholder="Client ka naam ya passport number likhen">
+      <div id="rr"></div></div>
+    <div class="stats" id="stats"></div>
+    <div class="box"><h3>Excel report</h3><button id="xt">Aaj ka data</button> <button id="xa">Sara data</button> <button id="close">Din band karen (Reset)</button> <button id="bk" hidden>Mukammal backup</button></div>
+    <form id="add" class="box">
+      <h3>Naya customer</h3>
+      <input id="name" placeholder="Poora naam" required>
+      <input id="phone" type="tel" placeholder="Phone (03XXXXXXXXX)" required>
+      <input id="pp" placeholder="Passport number">
+      <button>Customer save karen</button>
+    </form>
+    <div class="box">
+      <h3>Customers</h3>
+      <input id="search" placeholder="Naam ya phone se talash karen">
+      <div id="list"></div>
+    </div>
+    <form id="book" class="box">
+      <h3>Nayi booking</h3>
+      <input id="bq" placeholder="Customer ka naam ya phone likhen">
+      <select id="bc" required></select>
+      <select id="bp"></select>
+      <select id="br"></select>
+      <input id="bn" type="number" min="1" value="1" placeholder="Kitne afraad">
+      <input id="bs" value="Umrah" placeholder="Package / service" required>
+      <label>Departure date<input id="bd" type="date" required></label>
+      <input id="bt" type="number" min="0" placeholder="Total raqam (PKR)" required>
+      <button>Booking save karen</button>
+    </form>
+    <form id="pay" class="box">
+      <h3>Payment darj karen</h3>
+      <select id="pb" required></select>
+      <input id="pa" type="number" min="1" placeholder="Raqam (PKR)" required>
+      <select id="pm"><option>Cash</option><option>Bank transfer</option><option>Cheque</option><option>Online</option></select>
+      <button>Payment save karen</button>
+    </form>
+    <form id="fly" class="box">
+      <h3>Flight add karen</h3>
+      <select id="fb" required></select>
+      <input id="fa" placeholder="Airline" required>
+      <input id="fn" placeholder="Flight number" required>
+      <input id="fr" value="KHI - JED" placeholder="Route" required>
+      <label>Rawangi ka waqt<input id="ft" type="datetime-local" required></label>
+      <button>Flight save karen</button>
+    </form>
+    <form id="visa" class="box">
+      <h3>Visa: naya pilgrim</h3>
+      <select id="vc" required></select>
+      <input id="vn" placeholder="Pilgrim ka naam" required>
+      <input id="vm" value="Meezab" placeholder="Visa company">
+      <select id="vs"></select>
+      <button>Pilgrim save karen</button>
+    </form>
+    <div class="box" id="vbox"><h3>Visa status</h3>
+      <input id="vq" placeholder="Pilgrim ya company se talash karen">
+      <select id="vf"></select>
+      <div id="visas"></div></div>
+    <div class="box"><h3>Bookings ki tafseel</h3><button type="button" id="all">Purani bookings dikhayen / chhupayen</button><div id="books"></div></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t || '';
+const show = id => ['setup','login','app'].forEach(x => $(x).hidden = x !== id);
+const money = n => 'Rs ' + Math.round(n).toLocaleString('en-PK');
+let db, customers = [];
+
+function start() {
+  const url = localStorage.getItem('sh_url'), key = localStorage.getItem('sh_key');
+  if (!url || !key) return show('setup');
+  db = supabase.createClient(url, key);
+  db.auth.getSession().then(({data}) => data.session ? load() : show('login'));
+}
+
+$('setup').onsubmit = e => {
+  e.preventDefault();
+  const url = $('url').value.trim(), key = $('key').value.trim();
+  if (!url.startsWith('https://') || !key || key.startsWith('sb_secret_'))
+    return say('Sahi URL aur publishable key dalen. Secret key istemal na karen.');
+  localStorage.setItem('sh_url', url);
+  localStorage.setItem('sh_key', key);
+  say(); start();
+};
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const {error} = await db.auth.signInWithPassword({email: $('email').value.trim(), password: $('pass').value});
+  if (error) return say('Login nahi hua: ' + error.message);
+  say(); load();
+};
+
+$('out').onclick = async () => { await db.auth.signOut(); location.reload(); };
+
+async function load() {
+  show('app'); $('out').hidden = false;
+  const [c, b, p, me] = await Promise.all([
+    db.from('customers').select('*', {count:'exact'}).order('created_at', {ascending:false}),
+    db.from('bookings').select('*').order('created_at', {ascending:false}),
+    db.from('payments').select('*'),
+    db.auth.getUser().then(({data}) => db.from('profiles').select('role').eq('id', data.user.id).single())
+  ]);
+  const err = c.error || b.error || p.error || me.error;
+  if (err) say('Data load nahi hua: ' + err.message);
+  customers = c.data || [];
+  const finance = ['owner','admin','accounts'].includes(me.data?.role);
+  const today = new Date().toLocaleDateString('en-CA');
+  const live = (b.data || []).filter(x => !/cancel/i.test(x.status || ''));
+  const pays = (p.data || []).filter(x => !x.currency || x.currency === 'PKR');
+  const ids = new Set(live.map(x => x.id));
+  const sum = (a, k) => a.reduce((s, x) => s + Number(x[k] || 0), 0);
+  const stats = [
+    ['Aaj ke customers', customers.filter(fresh).length],
+    ['Aaj ki bookings', live.filter(fresh).length]
+  ];
+  if (finance && !p.error) stats.push(
+    ['Aaj ki wasooli', money(sum(pays.filter(fresh), 'amount'))],
+    ['Kul baqaya', money(sum(live, 'total_amount') - sum(pays.filter(x => ids.has(x.booking_id)), 'amount'))]
+  );
+  $('stats').replaceChildren(...stats.map(([label, value]) => {
+    const d = document.createElement('div'), s = document.createElement('strong');
+    d.className = 'box'; d.textContent = label; s.textContent = value; d.append(s);
+    return d;
+  }));
+  $('add').hidden = !['owner','admin','operations'].includes(me.data?.role);
+  myRole = me.data?.role;
+  $('bk').hidden = myRole !== 'owner';
+  list();
+  visa(me.data?.role);
+  packages();
+  rates();
+  more(me.data?.role, b.data || [], pays, finance && !p.error);
+}
+
+function list() {
+  const q = $('search').value.toLowerCase();
+  const found = customers.filter(x => (q || fresh(x)) && (x.full_name + ' ' + x.phone).toLowerCase().includes(q));
+  $('list').replaceChildren(...found.map(x => {
+    const row = document.createElement('div'), name = document.createElement('span'), a = document.createElement('a');
+    row.className = 'row';
+    name.textContent = x.full_name + ', ' + (x.phone || '');
+    let n = (x.phone || '').replace(/\D/g, '');
+    if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = '92' + n.slice(1);
+    a.className = 'wa'; a.textContent = 'WhatsApp'; a.target = '_blank'; a.href = 'https://wa.me/' + n;
+    row.append(name); if (n) row.append(a); if (canOps()) row.append(btn('Edit', () => editCustomer(x)));
+    return row;
+  }));
+  if (!found.length) $('list').textContent = 'Koi customer nahi mila.';
+}
+$('search').oninput = list;
+
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  const {error} = await db.from('customers').insert({full_name: $('name').value.trim(), phone: $('phone').value.trim(), passport_no: $('pp').value.trim().toUpperCase() || null});
+  if (error) return say('Save nahi hua: ' + error.message);
+  say(); e.target.reset(); load();
+};
+
+const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+const options = (id, items) => $(id).replaceChildren(new Option('Select karen', ''), ...items.map(([v, t]) => new Option(t, v)));
+
+async function more(role, bookings, pays, finance) {
+  const ops = ['owner','admin','operations'].includes(role);
+  $('book').hidden = $('fly').hidden = !ops;
+  $('pay').hidden = !finance;
+  allB = bookings; allP = pays; canFinance = finance; findReceipt();
+  const f = await db.from('flights').select('*').order('departs_at');
+  if (f.error) { $('fly').hidden = true; say('Flights load nahi huin: ' + f.error.message); }
+  const who = id => customers.find(c => c.id === id) || {};
+  const label = b => [who(b.customer_id).full_name, b.reference_no].join(', ');
+  options('bc', customers.map(c => [c.id, c.full_name + ', ' + c.phone]));
+  options('pb', bookings.filter(b => !isCancelled(b)).map(b => [b.id, label(b)]));
+  options('fb', bookings.filter(b => !isCancelled(b)).map(b => [b.id, label(b)]));
+  const shown = bookings.filter(b => showAll || fresh(b) || pays.some(p => p.booking_id === b.id && fresh(p)));
+  $('books').replaceChildren(...shown.map(b => {
+    const c = who(b.customer_id), box = el('div', '');
+    box.className = 'row'; box.style.display = 'block';
+    let text = `${label(b)}, ${b.service_type}, departure ${b.departure_date || '-'}`;
+    const paid = pays.filter(p => p.booking_id === b.id).reduce((s, p) => s + Number(p.amount), 0);
+    const due = Number(b.total_amount || 0) - paid;
+    if (isCancelled(b)) text += '. CANCELLED';
+    else if (finance) text += `. Total ${money(b.total_amount || 0)}, jama ${money(paid)}, baqaya ${money(due)}`;
+    box.append(el('p', text));
+    (f.data || []).filter(x => x.booking_id === b.id).forEach(x =>
+      box.append(el('p', `Flight: ${x.airline} ${x.flight_no}, ${x.route}, ${new Date(x.departs_at).toLocaleString('en-GB')}`)));
+    let n = (c.phone || '').replace(/\D/g, '');
+    if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = '92' + n.slice(1);
+    const wa = (title, msg) => {
+      const a = el('a', title);
+      a.className = 'wa'; a.target = '_blank'; a.style.marginRight = '6px';
+      a.href = `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
+      box.append(a);
+    };
+    if (n && !isCancelled(b)) wa('Booking message', `Assalam o Alaikum ${c.full_name}, aap ki booking ${b.reference_no} (${b.service_type}) darj ho gayi hai. Safr-e-Hijaz`);
+    if (n && finance && due > 0 && !isCancelled(b)) wa('Payment reminder', `Assalam o Alaikum ${c.full_name}, booking ${b.reference_no} ka baqaya ${money(due)} hai. Safr-e-Hijaz`);
+    if (ops) box.append(btn('Booking edit', () => editBooking(b)),
+      btn(isCancelled(b) ? 'Booking bahal karen' : 'Booking cancel', () => toggleCancel(b)));
+    if (finance) pays.filter(p => p.booking_id === b.id).forEach(p => {
+      const line = el('p', `Payment ${money(p.amount)}, ${p.payment_date || ''}${p.notes ? ' (' + p.notes + ')' : ''} `);
+      line.append(btn('Payment edit', () => editPayment(p)));
+      if (Number(p.amount) > 0 && !isCancelled(b)) line.append(btn('PDF receipt', () => receipt(c, b, p, paid, due)));
+      box.append(line);
+    });
+    return box;
+  }));
+  if (!shown.length) $('books').textContent = 'Aaj koi booking nahi.';
+}
+
+function saveForm(id, table, row) {
+  $(id).onsubmit = async e => {
+    e.preventDefault();
+    const button = e.target.querySelector('button');
+    button.disabled = true;
+    const {error} = await db.from(table).insert(row());
+    button.disabled = false;
+    if (error) return alert('Save nahi hua: ' + error.message);
+    e.target.reset(); say(); await load(); alert('Save ho gaya');
+  };
+}
+const today = () => new Date().toLocaleDateString('en-CA');
+saveForm('book', 'bookings', () => ({customer_id: $('bc').value, service_type: $('bs').value.trim(),
+  reference_no: 'SH-' + Date.now().toString().slice(-8), departure_date: $('bd').value, status: 'confirmed', total_amount: Number($('bt').value)}));
+saveForm('pay', 'payments', () => ({booking_id: $('pb').value, amount: Number($('pa').value), currency: 'PKR', payment_date: today(), payment_method: $('pm').value}));
+saveForm('fly', 'flights', () => ({booking_id: $('fb').value, airline: $('fa').value.trim(), flight_no: $('fn').value.trim(), route: $('fr').value.trim(), departs_at: $('ft').value}));
+
+$('bq').oninput = () => {
+  const q = $('bq').value.toLowerCase().trim();
+  const found = customers.filter(c => (c.full_name + ' ' + c.phone).toLowerCase().includes(q));
+  options('bc', found.map(c => [c.id, c.full_name + ', ' + c.phone]));
+  if (q && found.length === 1) $('bc').value = found[0].id;
+};
+
+async function download(onlyToday) {
+  const res = await Promise.all(['customers','bookings','payments'].map(t => db.from(t).select('*').order('created_at')));
+  const bad = res.find(r => r.error);
+  if (bad) return alert('Report nahi bani: ' + bad.error.message);
+  const [c, b, p] = res.map(r => r.data);
+  const day = d => d ? new Date(d).toLocaleDateString('en-CA') : '';
+  const who = id => c.find(x => x.id === id) || {};
+  let rows = [
+    ...c.map(x => [day(x.created_at), 'Customer', x.full_name, x.phone, '', '']),
+    ...b.map(x => [day(x.created_at), /cancel/i.test(x.status || '') ? 'Booking (cancelled)' : 'Booking', who(x.customer_id).full_name, who(x.customer_id).phone, x.reference_no, x.total_amount]),
+    ...p.map(x => {
+      const bk = b.find(y => y.id === x.booking_id) || {};
+      return [x.payment_date || day(x.created_at), 'Payment', who(bk.customer_id).full_name, who(bk.customer_id).phone, bk.reference_no, x.amount];
+    })
+  ];
+  if (onlyToday) rows = rows.filter(r => r[0] === today());
+  if (!rows.length) return alert('Is report ke liye koi data nahi.');
+  const cell = (v, i) => {
+    let t = String(v ?? '');
+    if (i === 3 && /^\d+$/.test(t)) return `"=""${t}"""`;
+    if (/^[=+\-@]/.test(t)) t = "'" + t;
+    return `"${t.replace(/"/g, '""')}"`;
+  };
+  const head = ['Tareekh','Qisam','Naam','Phone','Booking number','Raqam (PKR)'];
+  const csv = '\uFEFF' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+  a.download = `safr-e-hijaz-${onlyToday ? 'aaj' : 'sara'}-${today()}.csv`;
+  document.body.append(a); a.click(); a.remove();
+}
+$('xt').onclick = () => dayReport();
+$('xa').onclick = () => download(false);
+
+const stages = ['Documents pending','Masar mein entry ho gayi','Company ko bhej diya','Visa aa gaya','Masla / reject'];
+$('vs').replaceChildren(...stages.map(x => new Option(x)));
+$('vf').replaceChildren(new Option('Sab status', ''), ...stages.map(x => new Option(x)));
+let visaRows = [], canVisa = false;
+
+async function visa(role) {
+  canVisa = ['owner','admin','operations','visa'].includes(role);
+  const r = await db.from('visas').select('*').order('created_at', {ascending:false});
+  $('visa').hidden = !canVisa || !!r.error;
+  $('vbox').hidden = !!r.error;
+  if (r.error) return say('Visa data load nahi hua: ' + r.error.message);
+  visaRows = r.data;
+  options('vc', customers.map(c => [c.id, 'Family / customer: ' + c.full_name]));
+  const card = el('div', 'Pending visa');
+  card.className = 'box';
+  card.append(el('strong', visaRows.filter(v => v.status !== 'Visa aa gaya').length));
+  $('stats').append(card);
+  visaList();
+}
+
+function visaList() {
+  const q = $('vq').value.toLowerCase(), f = $('vf').value;
+  const found = visaRows.filter(v => (v.pilgrim_name + ' ' + v.company).toLowerCase().includes(q) && (!f || v.status === f));
+  $('visas').replaceChildren(...found.map(v => {
+    const box = el('div', ''), c = customers.find(x => x.id === v.customer_id) || {};
+    box.className = 'row'; box.style.display = 'block';
+    box.append(el('p', `${v.pilgrim_name}, ${v.company || '-'}, ${v.status}${v.note ? ' (' + v.note + ')' : ''}`));
+    if (canVisa) {
+      const pick = el('select', '');
+      pick.replaceChildren(...stages.map(x => new Option(x)));
+      pick.value = v.status;
+      pick.onchange = async () => {
+        const note = pick.value === 'Masla / reject' ? prompt('Masla ya wajah likhen') || '' : '';
+        const {error} = await db.from('visas').update({status: pick.value, note}).eq('id', v.id);
+        if (error) return alert('Save nahi hua: ' + error.message);
+        say(); load();
+      };
+      box.append(pick);
+    }
+    let n = (c.phone || '').replace(/\D/g, '');
+    if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = '92' + n.slice(1);
+    if (n) {
+      const a = el('a', 'Status WhatsApp karen');
+      a.className = 'wa'; a.target = '_blank';
+      a.href = `https://wa.me/${n}?text=${encodeURIComponent(`Assalam o Alaikum, ${v.pilgrim_name} ke visa ka status: ${v.status}. Safr-e-Hijaz`)}`;
+      box.append(a);
+    }
+    return box;
+  }));
+  if (!found.length) $('visas').textContent = 'Koi pilgrim nahi mila.';
+}
+$('vq').oninput = $('vf').onchange = visaList;
+saveForm('visa', 'visas', () => ({customer_id: $('vc').value, pilgrim_name: $('vn').value.trim(), company: $('vm').value.trim(), status: $('vs').value}));
+
+let myRole;
+const canOps = () => ['owner','admin','operations'].includes(myRole);
+const isCancelled = b => /cancel/i.test(b.status || '');
+function btn(title, action) {
+  const b = el('button', title);
+  b.type = 'button'; b.style.margin = '4px 6px 0 0'; b.onclick = action;
+  return b;
+}
+async function change(table, id, values) {
+  const {data, error} = await db.from(table).update(values).eq('id', id).select('id');
+  if (error || !data.length) return alert('Tabdeeli save nahi hui: ' + (error ? error.message : 'ijazat nahi hai'));
+  await load(); alert('Tabdeeli save ho gayi');
+}
+function editCustomer(c) {
+  const full_name = prompt('Naam theek karen', c.full_name)?.trim();
+  if (!full_name) return;
+  const phone = prompt('Phone theek karen', c.phone || '')?.trim();
+  if (phone === undefined) return;
+  const passport = prompt('Passport number', c.passport_no || '')?.trim().toUpperCase();
+  if (passport === undefined) return;
+  change('customers', c.id, {full_name, phone, passport_no: passport || null});
+}
+function editBooking(b) {
+  const service_type = prompt('Package / service', b.service_type || '')?.trim();
+  if (!service_type) return;
+  const departure_date = prompt('Departure date (saal-mahina-din, jaise 2027-01-15)', b.departure_date || '')?.trim();
+  if (!departure_date) return;
+  const total = prompt('Total raqam (PKR)', b.total_amount ?? '')?.replace(/,/g, '').trim();
+  if (!total) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(departure_date) || !(Number(total) >= 0)) return alert('Date ya raqam ghalat hai.');
+  change('bookings', b.id, {service_type, departure_date, total_amount: Number(total)});
+}
+function toggleCancel(b) {
+  const back = isCancelled(b);
+  if (!confirm(back ? 'Booking bahal karen?' : 'Kya aap waqai ye booking cancel karna chahte hain?')) return;
+  change('bookings', b.id, {status: back ? 'confirmed' : 'cancelled'});
+}
+function editPayment(p) {
+  const amount = prompt('Sahi raqam likhen (ghalat entry khatam karne ke liye 0)', p.amount)?.replace(/,/g, '').trim();
+  if (!amount) return;
+  if (!(Number(amount) >= 0)) return alert('Raqam ghalat hai.');
+  const reason = prompt('Tabdeeli ki wajah')?.trim();
+  if (!reason) return;
+  change('payments', p.id, {amount: Number(amount), notes: `Pehle ${p.amount}: ${reason}` + (p.notes ? '; ' + p.notes : '')});
+}
+
+let showAll = false;
+function since() {
+  const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const closed = new Date(localStorage.getItem('sh_closed') || 0);
+  return closed > midnight ? closed : midnight;
+}
+const fresh = r => new Date(r.created_at) >= since();
+$('all').onclick = () => { showAll = !showAll; load(); };
+
+async function dayReport() {
+  const res = await Promise.all(['customers','bookings','payments'].map(t => db.from(t).select('*').order('created_at')));
+  const bad = res.find(r => r.error);
+  if (bad) { alert('Report nahi bani: ' + bad.error.message); return false; }
+  const [c, b, p] = res.map(r => r.data);
+  const isToday = d => d && new Date(d).toLocaleDateString('en-CA') === today();
+  const rows = [], add = (x, bk) => {
+    const mine = bk ? p.filter(y => y.booking_id === bk.id) : [];
+    const total = bk && !isCancelled(bk) ? Number(bk.total_amount || 0) : 0;
+    const paid = mine.reduce((s, y) => s + Number(y.amount), 0);
+    const got = mine.filter(y => isToday(y.created_at)).reduce((s, y) => s + Number(y.amount), 0);
+    rows.push([x.full_name || '', x.passport_no || '', today(), x.phone || '', bk?.reference_no || '', got, total, paid, total ? total - paid : 0]);
+  };
+  b.filter(bk => isToday(bk.created_at) || p.some(y => y.booking_id === bk.id && isToday(y.created_at)))
+    .forEach(bk => add(c.find(x => x.id === bk.customer_id) || {}, bk));
+  c.filter(x => isToday(x.created_at) && !b.some(bk => bk.customer_id === x.id)).forEach(x => add(x));
+  if (!rows.length) { alert('Aaj ka koi data nahi.'); return false; }
+  rows.push(['TOTAL', '', '', '', '', ...[5,6,7,8].map(i => rows.reduce((s, r) => s + r[i], 0))]);
+  const cell = (v, i) => {
+    let t = String(v);
+    if (i === 3 && /^\d+$/.test(t)) return `"=""${t}"""`;
+    if (typeof v === 'string' && /^[=+\-@]/.test(t)) t = "'" + t;
+    return `"${t.replace(/"/g, '""')}"`;
+  };
+  const head = ['Naam','Passport number','Date','Phone','Booking number','Aaj received','Total package','Kul jama','Baqaya'];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n')], {type: 'text/csv;charset=utf-8'}));
+  a.download = `safr-e-hijaz-din-${today()}.csv`;
+  document.body.append(a); a.click(); a.remove();
+  return true;
+}
+$('close').onclick = async () => {
+  if (!confirm('Aaj ki Excel download hogi aur screen zero ho jayegi. Data delete nahi hoga. Jari rakhen?')) return;
+  if (!await dayReport()) return;
+  localStorage.setItem('sh_closed', new Date().toISOString());
+  showAll = false; load();
+};
+
+let allB = [], allP = [], canFinance = false;
+function findReceipt() {
+  const q = $('rq').value.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (q.length < 2) return $('rr').textContent = 'Naam ya passport number ke kam az kam 2 harf likhen.';
+  const found = customers.filter(c => (c.full_name || '').toLowerCase().includes(q) || (c.passport_no || '').toLowerCase().includes(q));
+  $('rr').replaceChildren(...found.map(c => {
+    const box = el('div', '');
+    box.className = 'row'; box.style.display = 'block';
+    box.append(el('p', `${c.full_name}, passport: ${c.passport_no || '-'}, phone: ${c.phone || '-'}`));
+    let n = (c.phone || '').replace(/\D/g, '');
+    if (n.startsWith('00')) n = n.slice(2); else if (n.startsWith('0')) n = '92' + n.slice(1);
+    const mine = allB.filter(b => b.customer_id === c.id);
+    if (!mine.length) box.append(el('p', 'Is client ki koi booking nahi.'));
+    mine.forEach(b => {
+      const list = allP.filter(p => p.booking_id === b.id);
+      const paid = list.reduce((s, p) => s + Number(p.amount), 0);
+      const due = Number(b.total_amount || 0) - paid;
+      const money_ = canFinance && !isCancelled(b);
+      box.append(el('p', `Booking ${b.reference_no}, ${b.service_type}${isCancelled(b) ? ' (CANCELLED)' : ''}` +
+        (money_ ? `. Total ${money(b.total_amount || 0)}, jama ${money(paid)}, baqaya ${money(due)}` : '')));
+      if (money_) list.filter(p => Number(p.amount) > 0).forEach(p =>
+        box.append(btn(`Receipt download: ${money(p.amount)} (${p.payment_date || '-'})`, () => receipt(c, b, p, paid, due))));
+      if (money_ && !list.some(p => Number(p.amount) > 0)) box.append(el('p', 'Abhi koi payment nahi, is liye receipt nahi.'));
+      if (n && !isCancelled(b)) {
+        const a = el('a', 'WhatsApp message');
+        a.className = 'wa'; a.target = '_blank';
+        const text = `Assalam o Alaikum ${c.full_name}, booking ${b.reference_no}.` +
+          (money_ ? ` Total ${money(b.total_amount || 0)}, jama ${money(paid)}, baqaya ${money(due)}.` : '') + ' Safr-e-Hijaz';
+        a.href = `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
+        box.append(el('br', ''), a);
+      }
+    });
+    return box;
+  }));
+  if (!found.length) $('rr').textContent = 'Koi client nahi mila.';
+}
+$('rq').oninput = findReceipt;
+
+const rooms = [['sharing','Sharing'],['quad','Quad'],['triple','Triple'],['double','Double']];
+const fields = [['code','PKG (A, B, C, D)','list'],['title','Package ka naam, jaise 15 din'],['makkah_hotel','Makkah hotel'],['makkah_nights','Makkah raatein','number'],
+  ['madinah_hotel','Madinah hotel'],['madinah_nights','Madinah raatein','number'],['airline','Airline / travel tareekh'],['includes','Shamil: visa, transport, ziyarat'],
+  ...rooms.map(([k, n]) => ['price_' + k, n + ' selling rate (PKR, fi kas)', 'number']), ['valid_until','Valid kab tak','date']];
+const costFields = [['partner','Partner company'],['visa_rate','Visa rate (PKR)','number'], ...rooms.map(([k, n]) => ['cost_' + k, n + ' cost rate (andar ka)', 'number'])];
+function addInput([name, label, type]) {
+  const wrap = el('label', label), i = el(type === 'list' ? 'select' : 'input', '');
+  if (type === 'list') i.replaceChildren(...['PKG A','PKG B','PKG C','PKG D'].map(x => new Option(x)));
+  else i.type = type || 'text';
+  if (type === 'number') i.min = 0;
+  i.name = name; i.required = name === 'title' || name === 'valid_until';
+  wrap.append(i); $('pkf').append(wrap);
+}
+fields.forEach(addInput);
+$('pkf').append(el('h3', 'Andar ke rates (customer ko nahi jate)'));
+costFields.forEach(addInput);
+$('pkf').append(el('button', 'Package save karen'));
+const read = list => Object.fromEntries(list.map(([name, , type]) => {
+  const v = $('pkf').elements[name].value.trim();
+  return [name, v === '' ? null : type === 'number' ? Number(v) : v];
+}));
+let pk = [], pkCost = [], showOld = false;
+$('pkold').onclick = () => { showOld = !showOld; packages(); };
+
+async function packages() {
+  const [a, c] = await Promise.all([db.from('packages').select('*').order('code').order('valid_until'), db.from('package_costs').select('*')]);
+  $('pkf').hidden = !canOps() || !!a.error;
+  if (a.error) return $('pkr').textContent = 'Packages load nahi huay: ' + a.error.message;
+  pk = a.data; pkCost = c.data || [];
+  const live = pk.filter(x => x.valid_until >= today());
+  options('bp', live.map(x => [x.id, `${x.code}: ${x.title}`]));
+  $('bp').options[0].text = 'Package chunen (zaroori nahi)';
+  options('br', rooms.map(([k, n]) => [k, n]));
+  $('br').options[0].text = 'Room type';
+  const list = showOld ? pk : live;
+  $('pkr').replaceChildren(...list.map(x => {
+    const box = el('div', ''), cost = pkCost.find(y => y.package_id === x.id);
+    box.className = 'row'; box.style.display = 'block';
+    const days = Math.round((new Date(x.valid_until) - new Date(today())) / 86400000);
+    const lines = [`*${x.code}: ${x.title}*`,
+      x.makkah_hotel && `Makkah: ${x.makkah_hotel} (${x.makkah_nights || '-'} raatein)`,
+      x.madinah_hotel && `Madinah: ${x.madinah_hotel} (${x.madinah_nights || '-'} raatein)`,
+      x.airline && `Flight: ${x.airline}`, x.includes && `Shamil: ${x.includes}`,
+      ...rooms.map(([k, n]) => x['price_' + k] && `${n}: ${money(x['price_' + k])} fi kas`),
+      `Valid: ${x.valid_until}`].filter(Boolean);
+    lines.forEach(t => box.append(el('div', t.replace(/\*/g, ''))));
+    if (days < 0) box.append(el('b', 'EXPIRED'));
+    else if (days <= 3) box.append(el('b', `Khabardar: ${days} din mein expire`));
+    if (cost) box.append(el('p', `Andar: ${cost.partner || '-'}. ` + rooms.filter(([k]) => cost['cost_' + k] && x['price_' + k])
+      .map(([k, n]) => `${n} cost ${money(cost['cost_' + k])}, munafa ${money(x['price_' + k] - cost['cost_' + k])}`).join('; ')));
+    if (days >= 0) {
+      const w = el('a', 'WhatsApp par share karen');
+      w.className = 'wa'; w.target = '_blank';
+      w.href = 'https://wa.me/?text=' + encodeURIComponent(['Safr-e-Hijaz Travels & Tours', ...lines, 'Rabta: 03292265316'].join('\n'));
+      box.append(el('br', ''), w);
+    }
+    if (canOps()) box.append(btn('Copy kar ke naya banayen', () => {
+      [...fields, ...costFields].forEach(([name]) => $('pkf').elements[name].value = (name in x ? x[name] : cost?.[name]) ?? '');
+      $('pkf').elements.valid_until.value = '';
+      $('pkf').scrollIntoView();
+    }));
+    return box;
+  }));
+  if (!list.length) $('pkr').textContent = 'Koi valid package nahi.';
+}
+$('pkf').onsubmit = async e => {
+  e.preventDefault();
+  const {data, error} = await db.from('packages').insert(read(fields)).select('id').single();
+  if (error) return alert('Package save nahi hua: ' + error.message);
+  const cost = await db.from('package_costs').insert({package_id: data.id, ...read(costFields)});
+  if (cost.error) alert('Package save hua, lekin andar ke rates nahi: ' + cost.error.message);
+  else alert('Package save ho gaya');
+  e.target.reset(); packages();
+};
+function fillBooking() {
+  const x = pk.find(y => y.id === $('bp').value), room = $('br').value;
+  if (!x) return;
+  const price = x['price_' + room];
+  $('bs').value = `Umrah ${x.code}: ${x.title}${room ? ', ' + room : ''}`;
+  $('bt').value = price ? price * (Number($('bn').value) || 1) : '';
+}
+$('bp').onchange = $('br').onchange = $('bn').oninput = fillBooking;
+
+let tag = 'PKG A';
+function rates() {
+  if (!$('stays').children.length) showTag(tag);
+  }
+function showTag(name) {
+  tag = name;
+  [...$('tags').children].forEach(b => b.style.opacity = b.textContent === tag ? 1 : .4);
+  $('info').textContent = tag + ' ka calculator';
+  $('stays').replaceChildren();
+  addStay('M'); addStay('D');
+  $('fx').value = localStorage.getItem('sh_fx') || '';
+  calc();
+}
+['PKG A','PKG B','PKG C','PKG D'].forEach(n => $('tags').append(btn(n, () => showTag(n))));
+const divisor = {Sharing:1, Quint:5, Quad:4, Triple:3, Double:2};
+const stayRows = () => [...$('stays').children];
+const q = (row, k) => row.querySelector(`[data-k="${k}"]`);
+// hotel names and distances per package; rates are always typed by staff
+const pkgHotels = {'PKG A': {
+  M: [['Ajwa Ziafa','Shuttle'],['Qila Ajyad','1000 M'],['Dyar Matar','1200 M'],['Jada Khalil','1200 M'],['Lolo Touheed','900 M'],['Multaqa Ibadat & Tara Jawrat','750-800 M'],['Hiba Hijra 5','750-800 M'],['Jafria (Masar Al Aez 2)','550-600 M'],['Jawrat Bait','600 M'],['Blora Moazan / Swiss Khalil','350-400 M'],['Emar Andulusia','300 M'],['VOCO','1500 M']],
+  D: [['Najoom Al Fiddi','Shuttle'],['Kinan Madina','900 M'],['Dar Ajyal 1','750 M'],['Rou Al Salam','800-850 M'],['Abdullah Fouzan (Dyar Hijaz)','600 M'],['Karam Al Dhabiya','550 M'],['Rou Al Zehbi','550 M'],['Ansar Plus','500 M'],['Widyar Al Madina / Rou Khair','350 M'],['Rou Taiba','100 M'],['Markazia','100-250 M'],['Novotel','100-150 M']]
+},
+'PKG B': {"M":[["Arafat Zahbi / Fakhir Al Aziziya","Shuttle"],["Snood Mowtan","Shuttle"],["Qila Ajyad","Shuttle"],["Taj Fiddi Hotel","700-800 M"],["That Hotel","800-900 M"],["Al Kiswah Tower","Shuttle"],["Rukan Al Zawia","700-800 M"],["Mella 1","650-700 M"],["Mella 2","650-700 M"],["Diwan Al Bait","500-600 M"],["Saif Al Majd","650 M"],["Areej Al Zahbi","450-500 M"],["Arafat Golden Rushd (Old Dar Al Khalil Al Rushd)","500 M"],["Badar Al Masa","600 M"],["Shams Al Zahbi","350-400 M"],["Daif Ajyad","250-300 M"],["Areej Al Wafa","250-300 M"],["Nawara Shams 3","250-300 M"],["Lolo Al Falah","100 M"],["Time Ruba","Shuttle"],["Park Inn","Shuttle"]],"D":[["Hala Taibah","Shuttle"],["Manazil Marjan","Shuttle"],["Wahat Al Shark","750 M"],["Diyar Al Safa (Old Safa Center)","750 M"],["Essa Karim Hotel","600 M"],["Anwar Al Awali","500-550 M"],["Manazil Majd","500-600 M"],["Nuzul Waha Madain","500-600 M"],["Abraj Alam Al Najoom","300-400 M"],["Burj Mukhtara","300-400 M"],["Ergwan Al Madinah","200-250 M"],["Taif Nebras","200-250 M"],["Rama Al Madinah","100 M"]]},
+'PKG C': {"M":[["Masarat Masmara","900-1000 M"],["Masarat Royal / Masarat Al Taqwa","Shuttle"],["Masarat Ajyad Al Masi","900 M"],["Roza Sharook","900-1000 M"],["Masarat Khalil","750 M"],["Masarat Silver","600 M"],["Hibba Muhajreen (Ex Majd Muhajreen)","150-250 M, temporarily closed"]],"D":[["Abraj Diyafa","Shuttle"],["Qadat Al Diyafa","Shuttle"],["Masarat Majd Taiba","600-700 M"],["Naseem Al Sharia","650 M"],["Fundaq Kayan Taiba / Ex Zahra 2","400-500 M"],["Rua Al Fakhama / Arjwan Rose","50 M"],["Taiba Rose / Najoom Al Madina","150 M"]]},
+'PKG D': {"M":[["Hadaya Kubra 2","Shuttle"],["Maysan Al Fiddi / Hotel Number One 3","Shuttle"],["Jada Khalil","1200 M"],["Land Premium / Lolo Touheed or similar","1100 M"],["Fundaq Haris","800 M"],["Zad Al Bait","750 M"],["Makaram Hijra (Ex Burj Abbas)","650 M"],["Mira Shaeb","400 M"],["Mather Al Jewar or similar","550 M"]],"D":[["Retaj Al Madina","Shuttle"],["Shaza Hijra","850 M"],["Shaza Aman","750 M"],["Shaza Munawara","750-800 M"],["Mahad Madina 2","450-500 M"],["Diyar Al Aws","400 M"],["Shaza Zafrani","350 M"],["Abraj Taibah Silver or similar","200 M"]]}};
+const hotelsFor = city => new Map(pkgHotels[tag][city]);
+function fillHotels(row, keep) {
+  const map = hotelsFor(q(row,'city').value), pick = q(row,'hotel');
+  if (keep && !map.has(keep)) map.set(keep, q(row,'dist').value);
+  pick.replaceChildren(new Option('Hotel chunen', ''), ...[...map].map(([n, d]) => new Option(d ? `${n} (${d})` : n, n)), new Option('+ Doosra hotel likhen', '+'));
+  pick.value = keep || '';
+}
+function addStay(city) {
+  const row = el('div', ''); row.className = 'hr';
+  const last = stayRows().at(-1);
+  const add = (k, title, type, list) => {
+    const wrap = el('label', title), i = el(list ? 'select' : 'input', '');
+    if (list) i.replaceChildren(...list.map(([v, t]) => new Option(t, v))); else i.type = type;
+    i.dataset.k = k; wrap.append(i); row.append(wrap); return i;
+  };
+  const c = add('city', 'City', '', [['M','Makkah'],['D','Madinah']]); c.value = city;
+  const hotel = add('hotel', 'Hotel', '', []);
+  add('dist', 'Doori', 'text');
+  const room = add('room', 'Room', '', Object.keys(divisor).map(k => [k, k])); room.value = 'Sharing';
+  add('rate', 'Rate SAR fi raat (room / sharing bed)', 'number');
+  const inDate = add('in', 'Check in', 'date'); if (last) inDate.value = q(last,'out').value;
+  add('out', 'Check out', 'date');
+  c.onchange = () => { q(row,'dist').value = ''; fillHotels(row); calc(); };
+  hotel.onchange = () => {
+    if (hotel.value === '+') {
+      q(row,'dist').value = '';
+      fillHotels(row, prompt('Hotel ka naam likhen')?.trim());
+    } else q(row,'dist').value = hotelsFor(c.value).get(hotel.value) || '';
+    calc();
+  };
+  room.onchange = calc;
+  q(row,'out').onchange = () => { const next = stayRows()[stayRows().indexOf(row) + 1]; if (next) q(next,'in').value = q(row,'out').value; calc(); };
+  row.append(el('b', ''), btn('Hatayen', () => { row.remove(); calc(); }));
+  $('stays').append(row);
+  fillHotels(row);
+}
+// same formula as the company's Excel sheet; all amounts are per adult until the last line
+function quote(o) {
+  const hotel = o.stays.reduce((s, x) => s + x.nights * x.rate / x.div, 0);
+  const nights = o.stays.reduce((s, x) => s + x.nights, 0);
+  const extra = Math.max(0, nights - 20) * o.nusk;
+  const each = (hotel + o.visa + o.ziarat + extra) * o.roe + o.ticket + o.commission;
+  return {hotel, nights, extra, each, total: each * o.pax + o.infants * o.infantRate * o.roe};
+}
+const pkr = n => 'Rs ' + Number(n).toLocaleString('en-PK', {maximumFractionDigits: 2});
+function calc() {
+  const num = id => Number($(id).value) || 0, pax = num('px'), warn = [], stays = [], text = [];
+  for (const row of stayRows()) {
+    const name = q(row,'hotel').value.trim(), from = q(row,'in').value, to = q(row,'out').value;
+    const room = q(row,'room').value, rate = Number(q(row,'rate').value), info = row.querySelector('b');
+    info.textContent = '';
+    if (!name && !rate) continue;
+    const nights = Math.round((new Date(to) - new Date(from)) / 86400000);
+    if (!(nights > 0) || !(rate > 0)) { warn.push(`${name || 'Hotel'}: rate aur sahi check in / check out dalen.`); continue; }
+    const sar = nights * rate / divisor[room];
+    info.textContent = `${nights} raatein, ${+(rate / divisor[room]).toFixed(2)} SAR fi raat fi kas, total ${+sar.toFixed(2)} SAR` + (num('fx') ? ` (${pkr(sar * num('fx'))})` : '');
+    if (pax % divisor[room]) warn.push(`${name}: ${room} ke khali bed ka kharcha check karen.`);
+    stays.push({nights, rate, div: divisor[room]});
+    text.push(`${q(row,'city').value === 'M' ? 'Makkah' : 'Madinah'}: ${name} ${q(row,'dist').value}, ${room}, ${from} se ${to} (${nights} raatein)`);
+  }
+  if (!num('fx')) warn.push('ROE likhen.');
+  const r = quote({stays, visa: num('vz'), ziarat: num('zr') + num('ex'), nusk: 0, roe: num('fx'), ticket: num('tk'), commission: num('cm'), pax, infants: num('inf'), infantRate: num('iv')});
+  const lines = [`Total raatein: ${r.nights}`, `Hotel: ${pkr(r.hotel * num('fx'))}`, `Visa: ${pkr(num('vz') * num('fx'))}`, `Ziyarat: ${pkr(num('zr') * num('fx'))}`,
+    num('ex') ? `Extra fee: ${pkr(num('ex') * num('fx'))}` : '', `Ticket: ${pkr(num('tk'))}`, `Commission: ${pkr(num('cm'))}`, `GRAND TOTAL fi adult: ${pkr(r.each)}`, `Total ${pax} adults${num('inf') ? ' + ' + num('inf') + ' infant' : ''}: ${pkr(r.total)}`].filter(Boolean);
+  $('calc').replaceChildren(...warn.map(w => el('p', w)), ...lines.map(t => el('p', t)));
+  if (!warn.length && stays.length) {
+    const a = el('a', 'WhatsApp par share karen');
+    a.className = 'wa'; a.target = '_blank';
+    a.href = 'https://wa.me/?text=' + encodeURIComponent(['Safr-e-Hijaz Travels & Tours', ...text, num('vz') ? 'Visa shamil' : '', num('zr') ? 'Ziyarat shamil' : '', num('tk') ? 'Ticket shamil' : '', `Fi adult: ${pkr(r.each)}`, lines.at(-1), 'Availability se mashroot. Rabta: 03292265316'].filter(Boolean).join('\n'));
+    $('calc').append(a);
+  }
+}
+$('addstay').onclick = () => addStay('M');
+$('rt').oninput = () => { localStorage.setItem('sh_fx', $('fx').value); calc(); };
+
+const tabs = [
+  ['Home', '#1d4e89', [$('stats'), $('xt').parentElement]],
+  ['Customers', '#0f7c8c', [$('add'), $('list').parentElement]],
+  ['Bookings', '#7b4bc4', [$('book'), $('books').parentElement]],
+  ['Payments', '#157a43', [$('pay')]],
+  ['Flights', '#b56a0a', [$('fly')]],
+  ['Visa', '#b8336a', [$('visa'), $('vbox')]],
+  ['Raseed', '#8a2432', [$('rc')]],
+  ['Packages', '#4b5bbd', [$('pkf'), $('pkl')]],
+  ['Rates', '#6b6b1f', [$('tg'), $('rt')]]
+];
+function openTab(name) {
+  tabs.forEach(([title, , parts], i) => {
+    parts.forEach(e => e.classList.toggle('off', title !== name));
+    $('tabs').children[i].classList.toggle('on', title === name);
+  });
+  scrollTo(0, 0);
+}
+tabs.forEach(([title, color, parts]) => {
+  const b = el('button', title);
+  b.type = 'button'; b.style.setProperty('--c', color); b.onclick = () => openTab(title);
+  $('tabs').append(b);
+  parts.forEach(e => e.style.setProperty('--c', color));
+});
+openTab('Home');
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) load(); });
+
+function receipt(c, b, p, paid, due) {
+  if (!window.jspdf) return alert('PDF tool load nahi hua. Page refresh karen.');
+  const doc = new jspdf.jsPDF({format: 'a5'});
+  doc.setFillColor(11, 31, 58); doc.rect(0, 0, 148, 36, 'F');
+  doc.setFillColor(201, 162, 75); doc.rect(0, 36, 148, 2, 'F');
+  const logo = document.querySelector('header img');
+  if (logo?.complete && logo.naturalWidth) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 300;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#0b1f3a'; g.fillRect(0, 0, 300, 300); g.drawImage(logo, 0, 0, 300, 300);
+    doc.addImage(canvas.toDataURL('image/jpeg', .92), 'JPEG', 8, 6, 24, 24);
+  }
+  doc.setTextColor(255).setFontSize(13).text('Safr-e-Hijaz Travels & Tours (Pvt. Ltd.)', 36, 17);
+  doc.setFontSize(9).text('Karachi  |  WhatsApp: 03292265316', 36, 25);
+  doc.setTextColor(11, 31, 58).setFontSize(15).text('PAYMENT RECEIPT', 74, 50, {align: 'center'});
+  const rows = [
+    ['Receipt no', 'R-' + String(p.id).slice(0, 8).toUpperCase()],
+    ['Payment date', p.payment_date || '-'],
+    ['Name', c.full_name || '-'],
+    ['Passport no', c.passport_no || '-'],
+    ['Booking no', b.reference_no || '-'],
+    ['Service', b.service_type || '-'],
+    ['Departure', b.departure_date || '-'],
+    ['Method', p.payment_method || '-'],
+    ['Received (this receipt)', money(p.amount)],
+    ['Total package', money(b.total_amount || 0)],
+    ['Total paid to date', money(paid)],
+    ['Balance', money(due)]
+  ];
+  let y = 62;
+  doc.setFontSize(10);
+  rows.forEach(([label, value]) => {
+    const lines = doc.splitTextToSize(String(value), 70);
+    doc.setTextColor(100).text(label, 12, y);
+    doc.setTextColor(11, 31, 58).text(lines, 66, y);
+    y += 6 + lines.length * 4;
+  });
+  doc.text('Authorized signature: ____________________', 12, 196);
+  doc.save(`receipt-${b.reference_no || 'SH'}-${p.payment_date || today()}.pdf`);
+}
+
+$('bk').onclick = async () => {
+  const backup = {made_at: new Date().toISOString()};
+  for (const t of ['customers','bookings','payments','flights','visas','packages','package_costs','rate_sheets','hotel_partners','profiles']) {
+    backup[t] = [];
+    for (let from = 0; ; from += 1000) {
+      const {data, error} = await db.from(t).select('*').order(t === 'package_costs' ? 'package_id' : 'id').range(from, from + 999);
+      if (error) return alert(`Backup nahi bana (${t}): ${error.message}`);
+      backup[t].push(...data);
+      if (data.length < 1000) break;
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 1)], {type: 'application/json'}));
+  a.download = `safr-e-hijaz-backup-${today()}.json`;
+  document.body.append(a); a.click(); a.remove();
+};
+
+start();
+</script>
+</body>
+</html>
